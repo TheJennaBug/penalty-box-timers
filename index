@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Derby Penalty Box</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family: Arial, sans-serif;
+      }
+
+      body {
+        background: #111;
+        color: white;
+        padding: 10px;
+      }
+
+      .container {
+        display: grid;
+        gap: 10px;
+      }
+
+      .panel {
+        background: #222;
+        border-radius: 10px;
+        padding: 10px;
+      }
+
+      h2 {
+        text-align: center;
+        margin-bottom: 8px;
+      }
+
+      .timer {
+        font-size: 2rem;
+        color: #00ff88;
+        text-align: center;
+        font-weight: bold;
+        margin: 6px 0;
+      }
+
+      .warning {
+        color: #ffb300;
+      }
+
+      .expired {
+        color: #ff4444;
+      }
+
+      button {
+        border: none;
+        border-radius: 8px;
+        padding: 10px;
+        color: white;
+        font-weight: bold;
+        width: 100%;
+      }
+
+      .green {
+        background: #15803d;
+      }
+
+      .red {
+        background: #c62828;
+      }
+
+      .blue {
+        background: #1565c0;
+      }
+
+      .lime {
+        background: #2ecc71;
+        color: white;
+      }
+
+      .buttonRow {
+        display: grid;
+        grid-template-columns:
+          1fr 1fr 1fr 1fr;
+        gap: 2px;
+      }
+
+      .globalButtons {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 6px;
+      }
+
+      select {
+        width: 100%;
+        padding: 8px;
+        margin-bottom: 8px;
+        border: none;
+        border-radius: 6px;
+      }
+
+      .release {
+        display: none;
+        background: #00aa44;
+        text-align: center;
+        margin-top: 6px;
+        padding: 6px;
+        border-radius: 6px;
+        font-weight: bold;
+      }
+
+      .jammerGrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .label {
+        text-align: center;
+        font-size: .8rem;
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="panel">
+        <h2>GLOBAL CONTROLS</h2>
+        <div class="globalButtons">
+          <button class="red" onclick="pauseAll()"> PAUSE ALL </button>
+          <button class="lime" onclick="resumeAll()"> RESUME ALL </button>
+          <button class="blue" onclick="resetAll()"> RESET ALL </button>
+        </div>
+      </div>
+      <!-- JAMMER -->
+      <div class="panel">
+        <h2>JAMMER</h2>
+        <div class="jammerGrid">
+          <div>
+            <div class="label"> Current Jammer Time Served </div>
+            <div id="jammerCurrent" class="timer"> 0 </div>
+            <div class="buttonRow">
+              <button class="blue" onclick="seatJammer()"> RESET </button>
+              <button class="green" onclick="startJammer()"> START </button>
+              <button class="red" onclick="pauseJammer()"> PAUSE </button>
+              <button class="lime" onclick="resumeJammer()"> RESUME </button>
+            </div>
+          </div>
+          <div>
+            <div class="label"> Incoming Jammer Time Remaining </div>
+            <div id="jammerIncoming" class="timer"> 0 </div>
+            <button class="lime" onclick="swapJammer()"> SWAP </button>
+          </div>
+        </div>
+        <div id="jammerRelease" class="release"> RELEASE JAMMER ✓ </div>
+      </div>
+      <!-- BLOCKER 1 -->
+      <div class="panel">
+        <h2>BLOCKER 1</h2>
+        <select id="dur1">
+          <option value="30">30 Seconds</option>
+          <option value="60">60 Seconds</option>
+        </select>
+        <div id="timer1" class="timer"> 00:30 </div>
+        <div class="buttonRow">
+          <button class="blue" onclick="resetBlocker(1)"> RESET </button>
+          <button class="green" onclick="startBlocker(1)"> START </button>
+          <button class="red" onclick="pauseBlocker(1)"> PAUSE </button>
+          <button class="lime" onclick="resumeBlocker(1)"> RESUME </button>
+        </div>
+        <div id="release1" class="release"> RELEASE ✓ </div>
+      </div>
+      <!-- BLOCKER 2 -->
+      <div class="panel">
+        <h2>BLOCKER 2</h2>
+        <select id="dur2">
+          <option value="30">30 Seconds</option>
+          <option value="60">60 Seconds</option>
+        </select>
+        <div id="timer2" class="timer"> 00:30 </div>
+        <div class="buttonRow">
+          <button class="blue" onclick="resetBlocker(2)"> RESET </button>
+          <button class="green" onclick="startBlocker(2)"> START </button>
+          <button class="red" onclick="pauseBlocker(2)"> PAUSE </button>
+          <button class="lime" onclick="resumeBlocker(2)"> RESUME </button>
+        </div>
+        <div id="release2" class="release"> RELEASE ✓ </div>
+      </div>
+    </div>
+    <script>
+      function vibrate() {
+        if (navigator.vibrate) {
+          navigator.vibrate([300, 100, 300]);
+        }
+      }
+      let paused = false;
+      /* -------------------
+      BLOCKERS
+      ------------------- */
+      const blockers = {
+        1: {
+          remaining: 30,
+          running: false,
+          paused: false
+        },
+        2: {
+          remaining: 30,
+          running: false,
+          paused: false
+        }
+      };
+
+      function formatTime(sec) {
+        let m = Math.floor(sec / 60);
+        let s = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function updateBlocker(id) {
+        const display = document.getElementById("timer" + id);
+        display.textContent = formatTime(blockers[id].remaining);
+        display.className = "timer";
+        if (blockers[id].remaining <= 10 && blockers[id].remaining > 0) {
+          display.classList.add("warning");
+        }
+        if (blockers[id].remaining === 0) {
+          display.classList.add("expired");
+        }
+      }
+
+      function startBlocker(id) {
+        blockers[id].remaining = parseInt(document.getElementById("dur" + id).value);
+        blockers[id].running = true;
+        document.getElementById("release" + id).style.display = "none";
+        updateBlocker(id);
+      }
+
+      function pauseBlocker(id) {
+        blockers[id].paused = true;
+      }
+
+      function resumeBlocker(id) {
+        if (blockers[id].running) {
+          blockers[id].paused = false;
+        }
+      }
+
+      function resetBlocker(id) {
+        blockers[id].running = false;
+        blockers[id].remaining = parseInt(document.getElementById("dur" + id).value);
+        document.getElementById("release" + id).style.display = "none";
+        updateBlocker(id);
+      }
+      resetBlocker(1);
+      resetBlocker(2);
+      /* -------------------
+      JAMMER
+      ------------------- */
+      let jammerServing = false;
+      let jammerStarted = false;
+      let servedTime = 0;
+      let jammerPaused = false;
+      let incomingPaused = false;
+      let incomingActive = false;
+      let incomingRemaining = 0;
+
+      function seatJammer() {
+        jammerServing = false;
+        jammerStarted = false;
+        servedTime = 0;
+        incomingActive = false;
+        incomingRemaining = 0;
+        document.getElementById("jammerRelease").style.display = "none";
+        document.getElementById("jammerCurrent").textContent = "0";
+        document.getElementById("jammerIncoming").textContent = "0";
+      }
+
+      function startJammer() {
+        jammerServing = true;
+        jammerStarted = true;
+      }
+
+      function swapJammer() {
+        if (servedTime <= 0) {
+          return;
+        }
+        incomingRemaining = servedTime;
+        incomingActive = true;
+        jammerServing = false;
+        document.getElementById("jammerIncoming").textContent = incomingRemaining;
+      }
+
+      function pauseJammer() {
+        jammerPaused = true;
+        incomingPaused = true;
+      }
+
+      function resumeJammer() {
+        if (jammerStarted) {
+          jammerPaused = false;
+        }
+        incomingPaused = false;
+      }
+      /* -------------------
+      GLOBAL
+      ------------------- */
+      function pauseAll() {
+        paused = true;
+        jammerPaused = true;
+        incomingPaused = true;
+        blockers[1].paused = true;
+        blockers[2].paused = true;
+      }
+
+      function resumeAll() {
+        paused = false;
+        jammerPaused = false;
+        incomingPaused = false;
+        blockers[1].paused = false;
+        blockers[2].paused = false;
+      }
+
+      function resetAll() {
+        paused = false;
+        resetBlocker(1);
+        resetBlocker(2);
+        seatJammer();
+        jammerPaused = false;
+        incomingPaused = false;
+        incomingActive = false;
+        incomingRemaining = 0;
+        document.getElementById("jammerRelease").style.display = "none";
+      }
+      /* -------------------
+      MASTER TIMER
+      ------------------- */
+      setInterval(() => {
+        if (paused) return;
+        for (let i = 1; i <= 2; i++) {
+          if (blockers[i].running && !blockers[i].paused && blockers[i].remaining > 0) {
+            blockers[i].remaining--;
+            updateBlocker(i);
+            if (blockers[i].remaining === 0) {
+              blockers[i].running = false;
+              document.getElementById("release" + i).style.display = "block";
+              vibrate();
+            }
+          }
+        }
+        if (jammerServing && jammerStarted && !jammerPaused) {
+          servedTime++;
+          document.getElementById("jammerCurrent").textContent = servedTime;
+        }
+        if (incomingActive && !incomingPaused && incomingRemaining > 0) {
+          incomingRemaining--;
+          document.getElementById("jammerIncoming").textContent = incomingRemaining;
+          if (incomingRemaining === 0) {
+            incomingActive = false;
+            document.getElementById("jammerRelease").style.display = "block";
+            vibrate();
+            document.getElementById("jammerIncoming").textContent = "REL";
+          }
+        }
+      }, 1000);
+    </script>
+  </body>
+</html>
